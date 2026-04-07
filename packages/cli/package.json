@@ -1,0 +1,22 @@
+{
+  "name": "@grapevine/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "grapevine": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "@grapevine/core": "*",
+    "ink": "^5.1.0",
+    "react": "^18.3.1",
+    "yoga-wasm-web": "~0.3.3"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "typescript": "^5.7.0"
+  }
+}

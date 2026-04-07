@@ -1,0 +1,14 @@
+{
+  "name": "claude-grapevine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An eternal AI dev pipeline — text one PM, matryoshka agents ship your app in hourly sprints",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "dev": "npm run dev --workspace=packages/web"
+  },
+  "license": "MIT"
+}

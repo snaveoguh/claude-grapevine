@@ -1,0 +1,15 @@
+{
+  "projectName": "my-project",
+  "vines": {
+    "dev": { "path": ".grapevine" },
+    "prod": { "path": ".grapevine-prod" },
+    "github": { "repo": "user/repo", "branch": "main" }
+  },
+  "telegram": {
+    "botToken": "YOUR_BOT_TOKEN_FROM_BOTFATHER",
+    "chatId": "YOUR_CHAT_ID"
+  },
+  "sprintInterval": 60,
+  "shipWindow": 10,
+  "model": "claude-sonnet-4-20250514"
+}
