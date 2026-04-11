@@ -312,13 +312,13 @@ export default function GrapevineSite() {
             },
             {
               num: "03",
-              title: "Matryoshka agents do the work",
-              body: "Two agents handle simple tasks. Complex work? They split into sub-agents like nesting dolls — 2 becomes 3, 4, 7. When the task collapses, they nest back together. The vine is the umbilical cord connecting every doll.",
+              title: "Matryoshka agents write real code",
+              body: "Agents don't just plan — they have tools: read files, write files, run shell commands. 3 cards in \"now\" = 3 parallel agents writing code simultaneously. They build, test, fix errors, and iterate until it compiles.",
             },
             {
               num: "04",
-              title: "Cards move. You watch.",
-              body: "Open your phone, turn it sideways. Next → Now → Shipped. Every 10 minutes, anything that can ship, ships. Every hour, the vine takes a snapshot. Context is never lost.",
+              title: "The pipeline runs forever",
+              body: "Agents ship cards, PM reviews what shipped, creates follow-up cards, queues the next batch, agents execute again. Each cycle saves a vine node — a full snapshot you can roll back to. Git commits every sprint. You watch from Telegram.",
             },
           ].map((step) => (
             <div key={step.num} style={{ display: "flex", gap: 20 }}>
@@ -406,18 +406,19 @@ export default function GrapevineSite() {
             <span style={{ color: "#333" }}>{"           "}</span>
             <span style={{ color: "#333" }}> ─── collapse when done</span>
           </div>
-          <div style={{ color: "#333", marginTop: 16 }}>{"// hourly sprint → vine node → context preserved forever"}</div>
+          <div style={{ color: "#333", marginTop: 16 }}>{"// eternal loop: execute → review → queue → execute → ..."}</div>
+          <div style={{ color: "#333" }}>{"// each cycle: vine node saved + git commit (rollback to any grape)"}</div>
         </div>
 
         {/* Architecture details */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
           {[
-            { title: "Sprint Engine", desc: "Hourly cron cycle. At the end of each sprint: what shipped, what can ship in 10 min, what carries over. No card sits \"in progress\" for days." },
-            { title: "Vine Nodes", desc: "Each sprint saves a snapshot — board state, agent identities, diffs across juice/fruit/skin. New sessions read the latest node, not a wall of text." },
-            { title: "Matryoshka Scaling", desc: "Agents split when tasks are complex, collapse when they're done. PM + 2 agents is the default. PM + 7 agents handles a migration. Scales itself." },
-            { title: "File-Based State", desc: ".grapevine/ directory in your project root. juice.md, fruit.md, skin.md, kanban.json, nodes/. Git-trackable, grep-able, human-readable." },
-            { title: "Messenger Bridge", desc: "Telegram bot ships first. iMessage, WhatsApp, Slack coming. Your PM lives where your conversations already happen." },
-            { title: "Daily Job Titles", desc: "Every day, agents get new comically ambiguous titles. Responsibilities stay fixed — titles are pure personality. Today's PM might be \"CSS Grief Counselor.\"" },
+            { title: "Autonomous Pipeline", desc: "Tell the PM once. Agents ship cards, PM reviews, queues next batch, agents execute again. Loop runs until the board is empty. You intervene only when you want to." },
+            { title: "Vine Nodes", desc: "Each sprint saves a snapshot — board state, agent identities, diffs across juice/fruit/skin, git commit. Roll back to any node. Context is never lost." },
+            { title: "Matryoshka Splitting", desc: "Every card gets its own sub-agent running in parallel. 3 cards = 3 concurrent agents writing code. They split indefinitely and collapse when done." },
+            { title: "Real Tool Use", desc: "Agents don't just describe code — they write files, run builds, fix errors, and iterate. Each agent has read_file, write_file, list_files, run_command tools in an agentic loop." },
+            { title: "Telegram-First", desc: "Your PM lives in Telegram. Text it, get updates, watch cards ship — all from your phone. Pipeline runs autonomously between your messages." },
+            { title: "Git-Backed Memory", desc: "Every sprint auto-commits to git. .grapevine/ directory is human-readable, grep-able, and version-controlled. Each commit is a grape on the vine." },
           ].map((item) => (
             <div
               key={item.title}
@@ -436,19 +437,97 @@ export default function GrapevineSite() {
 
         {/* Sprint node example */}
         <div style={{ background: "#0a0a0a", borderRadius: 16, border: "1px solid #1a1a1a", padding: "32px", fontFamily: "monospace", fontSize: 12, color: "#555", lineHeight: 1.8, marginTop: 48 }}>
-          <div style={{ color: "#333", marginBottom: 8 }}>{"// .grapevine/nodes/sprint-047.json"}</div>
+          <div style={{ color: "#333", marginBottom: 8 }}>{"// .grapevine/nodes/sprint-003.json"}</div>
           <div>{"{"}</div>
-          <div>{"  "}<span style={{ color: "#888" }}>&quot;sprint&quot;</span>: 47,</div>
-          <div>{"  "}<span style={{ color: "#888" }}>&quot;timestamp&quot;</span>: &quot;2026-04-07T14:00:00Z&quot;,</div>
-          <div>{"  "}<span style={{ color: "#888" }}>&quot;pm&quot;</span>: {"{ "}<span style={{ color: "#f59e0b60" }}>&quot;title&quot;: &quot;Chief Narrative Officer&quot;</span>{" }"},</div>
+          <div>{"  "}<span style={{ color: "#888" }}>&quot;sprint&quot;</span>: 3,</div>
+          <div>{"  "}<span style={{ color: "#888" }}>&quot;timestamp&quot;</span>: &quot;2026-04-10T19:30:00Z&quot;,</div>
+          <div>{"  "}<span style={{ color: "#888" }}>&quot;pm&quot;</span>: {"{ "}<span style={{ color: "#f59e0b60" }}>&quot;title&quot;: &quot;Chief Standup Comedian&quot;</span>{" }"},</div>
           <div>{"  "}<span style={{ color: "#888" }}>&quot;agents&quot;</span>: [</div>
-          <div>{"    { "}<span style={{ color: "#a855f760" }}>&quot;role&quot;: &quot;juice-fruit&quot;, &quot;title&quot;: &quot;Senior Truth Plumber&quot;</span>{" }"},</div>
-          <div>{"    { "}<span style={{ color: "#3b82f660" }}>&quot;role&quot;: &quot;skin&quot;, &quot;title&quot;: &quot;CSS Grief Counselor&quot;</span>{" }"}</div>
+          <div>{"    { "}<span style={{ color: "#a855f760" }}>&quot;role&quot;: &quot;juice-fruit&quot;, &quot;title&quot;: &quot;Senior Bug Archaeologist&quot;</span>{" }"},</div>
+          <div>{"    { "}<span style={{ color: "#3b82f660" }}>&quot;role&quot;: &quot;skin&quot;, &quot;title&quot;: &quot;Chief Gradient Sommelier&quot;</span>{" }"}</div>
           <div>{"  ],"}  </div>
-          <div>{"  "}<span style={{ color: "#22c55e60" }}>&quot;shipped&quot;</span>: [&quot;login endpoint&quot;, &quot;db migrations&quot;],</div>
-          <div>{"  "}<span style={{ color: "#f59e0b60" }}>&quot;now&quot;</span>: [&quot;fix auth callback&quot;],</div>
-          <div>{"  "}<span style={{ color: "#888" }}>&quot;next&quot;</span>: [&quot;dark mode tokens&quot;, &quot;nav refactor&quot;]</div>
+          <div>{"  "}<span style={{ color: "#22c55e60" }}>&quot;shipped&quot;</span>: [&quot;ProtocolConfig account&quot;, &quot;CollateralConfig for SOL&quot;, &quot;Anchor monorepo init&quot;],</div>
+          <div>{"  "}<span style={{ color: "#f59e0b60" }}>&quot;now&quot;</span>: [&quot;open_vault instruction&quot;, &quot;fixed-point math utils&quot;],</div>
+          <div>{"  "}<span style={{ color: "#888" }}>&quot;next&quot;</span>: [&quot;mint_dai2&quot;, &quot;repay_dai2&quot;, &quot;close_vault&quot;, &quot;integration tests&quot;],</div>
+          <div>{"  "}<span style={{ color: "#888" }}>&quot;fruitDiff&quot;</span>: <span style={{ color: "#22c55e40" }}>&quot;+10 .rs files, +1,247 lines&quot;</span>,</div>
+          <div>{"  "}<span style={{ color: "#888" }}>&quot;summary&quot;</span>: <span style={{ color: "#666" }}>&quot;Core account structures defined. Anchor workspace compiling.&quot;</span></div>
           <div>{"}"}</div>
+        </div>
+      </section>
+
+      {/* Live Vine — Real Output */}
+      <section id="vine" style={{ padding: "120px 24px", maxWidth: 900, margin: "0 auto" }}>
+        <div style={{ textAlign: "center", marginBottom: 80 }}>
+          <p style={{ fontSize: 11, color: "#e8439380", textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 12 }}>Real Output</p>
+          <h2 style={{ fontSize: "clamp(28px, 5vw, 48px)", fontWeight: 700, lineHeight: 1.1, letterSpacing: "-0.02em" }}>
+            Agents write real code
+          </h2>
+          <p style={{ fontSize: 16, color: "#666", marginTop: 16, maxWidth: 560, margin: "16px auto 0" }}>
+            This is actual Rust code written by a Grapevine agent building a DeFi protocol on Solana. No human touched it.
+          </p>
+        </div>
+
+        {/* Real code output */}
+        <div style={{ background: "#0a0a0a", borderRadius: 16, border: "1px solid #1a1a1a", padding: "32px", fontFamily: "monospace", fontSize: 12, lineHeight: 1.8, marginBottom: 24, overflowX: "auto" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
+            <span style={{ color: "#333" }}>{"// programs/dai2-core/src/state/protocol_config.rs"}</span>
+            <span style={{ fontSize: 10, color: "#22c55e40", border: "1px solid #22c55e20", borderRadius: 99, padding: "2px 8px" }}>written by Agent 1.1</span>
+          </div>
+          <div style={{ color: "#666" }}>
+            <div><span style={{ color: "#c678dd" }}>use</span> <span style={{ color: "#e5c07b" }}>anchor_lang</span>::prelude::*;</div>
+            <div style={{ color: "#333", marginTop: 8 }}>{"/// Protocol-wide configuration and state"}</div>
+            <div style={{ color: "#333" }}>{"/// PDA seeds: [b\"protocol\"]"}</div>
+            <div><span style={{ color: "#c678dd" }}>#[account]</span></div>
+            <div><span style={{ color: "#c678dd" }}>pub struct</span> <span style={{ color: "#e5c07b" }}>ProtocolConfig</span> {"{"}</div>
+            <div>{"    "}<span style={{ color: "#c678dd" }}>pub</span> bump: <span style={{ color: "#e5c07b" }}>u8</span>,</div>
+            <div>{"    "}<span style={{ color: "#c678dd" }}>pub</span> dai2_mint: <span style={{ color: "#e5c07b" }}>Pubkey</span>,</div>
+            <div>{"    "}<span style={{ color: "#c678dd" }}>pub</span> base_rate: <span style={{ color: "#e5c07b" }}>u64</span>,            <span style={{ color: "#333" }}>{"// scaled 1e18, 12h half-life decay"}</span></div>
+            <div>{"    "}<span style={{ color: "#c678dd" }}>pub</span> recovery_mode_tcr: <span style={{ color: "#e5c07b" }}>u64</span>,   <span style={{ color: "#333" }}>{"// 150% = 1.5e18"}</span></div>
+            <div>{"    "}<span style={{ color: "#c678dd" }}>pub</span> min_net_debt: <span style={{ color: "#e5c07b" }}>u64</span>,</div>
+            <div>{"    "}<span style={{ color: "#c678dd" }}>pub</span> borrowing_fee_floor: <span style={{ color: "#e5c07b" }}>u64</span>, <span style={{ color: "#333" }}>{"// 0.5% = 5e15"}</span></div>
+            <div>{"    "}<span style={{ color: "#c678dd" }}>pub</span> total_dai2_supply: <span style={{ color: "#e5c07b" }}>u64</span>,</div>
+            <div>{"    "}<span style={{ color: "#c678dd" }}>pub</span> admin: <span style={{ color: "#e5c07b" }}>Pubkey</span>,</div>
+            <div>{"    "}<span style={{ color: "#c678dd" }}>pub</span> _reserved: [<span style={{ color: "#e5c07b" }}>u8</span>; <span style={{ color: "#d19a66" }}>64</span>],</div>
+            <div>{"}"}</div>
+          </div>
+        </div>
+
+        {/* Vine timeline */}
+        <div style={{ background: "#0a0a0a", borderRadius: 16, border: "1px solid #1a1a1a", padding: "32px" }}>
+          <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.15em", color: "#333", marginBottom: 24 }}>
+            Vine Timeline
+          </div>
+          {[
+            { sprint: 3, time: "19:30", shipped: ["open_vault instruction", "fixed-point math utils"], commit: "a3f7c21", lines: "+892" },
+            { sprint: 2, time: "18:45", shipped: ["ProtocolConfig account", "CollateralConfig for SOL", "Anchor monorepo init"], commit: "d48445c", lines: "+1,247" },
+            { sprint: 1, time: "18:00", shipped: ["Project genesis", "Kanban seeded with 16 Phase 1 cards"], commit: "f2e9b31", lines: "+402" },
+          ].map((node, i) => (
+            <div key={node.sprint} style={{ display: "flex", gap: 16, marginBottom: i < 2 ? 20 : 0 }}>
+              {/* Vine line */}
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 20 }}>
+                <div style={{ width: 10, height: 10, borderRadius: "50%", background: i === 0 ? "#e84393" : "#333", border: `2px solid ${i === 0 ? "#e84393" : "#222"}` }} />
+                {i < 2 && <div style={{ width: 1, flex: 1, background: "#1a1a1a" }} />}
+              </div>
+              {/* Node content */}
+              <div style={{ flex: 1, paddingBottom: i < 2 ? 0 : 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "#888" }}>Sprint #{node.sprint}</span>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <span style={{ fontSize: 10, color: "#22c55e40", fontFamily: "monospace" }}>{node.lines}</span>
+                    <span style={{ fontSize: 10, color: "#333", fontFamily: "monospace" }}>{node.commit}</span>
+                    <span style={{ fontSize: 10, color: "#444" }}>{node.time}</span>
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {node.shipped.map((s) => (
+                    <span key={s} style={{ fontSize: 11, color: "#22c55e60", background: "#22c55e08", border: "1px solid #22c55e15", borderRadius: 4, padding: "2px 8px" }}>
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
