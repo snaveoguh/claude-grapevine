@@ -133,9 +133,15 @@ ${juice.slice(-2000)}
 
 IMPORTANT: Respond with a JSON block at the end of your message wrapped in <card_updates> tags if you need to create or move cards:
 <card_updates>
-[{"action": "create", "card": {"title": "...", "layer": "juice|fruit|skin"}}, ...]
+[
+  {"action": "create", "card": {"title": "...", "layer": "juice|fruit|skin", "description": "..."}},
+  {"action": "move", "cardId": "EXACT_ID_FROM_BOARD", "to": "now"},
+  {"action": "complete", "cardId": "EXACT_ID_FROM_BOARD"}
+]
 </card_updates>
 
+CRITICAL: When moving cards, use the EXACT "id" field from the board JSON above (e.g. "j-proto1", "f-init01"). Do NOT invent IDs.
+Only move 1-3 cards to "now" at a time — agents work on "now" cards each sprint.
 If no card changes needed, just respond conversationally.`;
 
 const SYSTEM_WORKER = (identity: AgentIdentity, task: string, context: string, projectDir: string) =>
