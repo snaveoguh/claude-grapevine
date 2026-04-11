@@ -370,44 +370,41 @@ export default function GrapevineSite() {
           </h2>
         </div>
 
-        {/* Vine diagram */}
+        {/* Plugin architecture diagram */}
         <div style={{ background: "#0a0a0a", borderRadius: 16, border: "1px solid #1a1a1a", padding: "32px", fontFamily: "monospace", fontSize: 13, color: "#666", lineHeight: 2, marginBottom: 48, overflowX: "auto" }}>
-          <div style={{ color: "#333", marginBottom: 8 }}>{"// the vine — memory backbone"}</div>
+          <div style={{ color: "#333", marginBottom: 8 }}>{"// composable plugin architecture"}</div>
           <div>
-            <span style={{ color: "#e8439380" }}>YOU</span>
-            <span style={{ color: "#333" }}> ─── messenger (iMessage / WhatsApp / Telegram / Slack)</span>
+            <span style={{ color: "#e8439380" }}>EventBus</span>
+            <span style={{ color: "#333" }}> ─── central pub/sub, all plugins connect here</span>
           </div>
           <div style={{ color: "#333" }}>{"  │"}</div>
           <div>
+            <span style={{ color: "#333" }}>{"  ├─ "}</span>
+            <span style={{ color: "#22c55e80" }}>ToolRegistry</span>
+            <span style={{ color: "#333" }}> ─── pluggable tools (read/write/run + custom)</span>
+          </div>
+          <div>
+            <span style={{ color: "#333" }}>{"  ├─ "}</span>
+            <span style={{ color: "#a855f780" }}>LLMProvider</span>
+            <span style={{ color: "#333" }}> ─── swappable AI backend (Claude default)</span>
+          </div>
+          <div>
+            <span style={{ color: "#333" }}>{"  ├─ "}</span>
+            <span style={{ color: "#f59e0b80" }}>TokenTracker</span>
+            <span style={{ color: "#333" }}> ─── usage + cost tracking (optional)</span>
+          </div>
+          <div>
+            <span style={{ color: "#333" }}>{"  ├─ "}</span>
+            <span style={{ color: "#3b82f680" }}>GitPlugin</span>
+            <span style={{ color: "#333" }}> ─── auto-commit per sprint (optional)</span>
+          </div>
+          <div>
             <span style={{ color: "#333" }}>{"  └─ "}</span>
-            <span style={{ color: "#f59e0b80" }}>PM</span>
-            <span style={{ color: "#333" }}> ─── user-facing agent, always exactly one</span>
+            <span style={{ color: "#e8439340" }}>YourPlugin</span>
+            <span style={{ color: "#333" }}> ─── implement GrapevinePlugin interface</span>
           </div>
-          <div style={{ color: "#333" }}>{"     ├──────────────┐"}</div>
-          <div>
-            <span style={{ color: "#333" }}>{"     │              │"}</span>
-          </div>
-          <div>
-            <span style={{ color: "#333" }}>{"     "}</span>
-            <span style={{ color: "#a855f780" }}>JUICE+FRUIT</span>
-            <span style={{ color: "#333" }}>{"      "}</span>
-            <span style={{ color: "#3b82f680" }}>SKIN</span>
-          </div>
-          <div>
-            <span style={{ color: "#333" }}>{"     ├─ 🪆          ├─ 🪆"}</span>
-            <span style={{ color: "#333" }}> ─── matryoshka sub-agents</span>
-          </div>
-          <div>
-            <span style={{ color: "#333" }}>{"     ├─ 🪆          └─ 🪆"}</span>
-            <span style={{ color: "#333" }}> ─── spawn on complexity</span>
-          </div>
-          <div>
-            <span style={{ color: "#333" }}>{"     └─ 🪆..."}</span>
-            <span style={{ color: "#333" }}>{"           "}</span>
-            <span style={{ color: "#333" }}> ─── collapse when done</span>
-          </div>
-          <div style={{ color: "#333", marginTop: 16 }}>{"// eternal loop: execute → review → queue → execute → ..."}</div>
-          <div style={{ color: "#333" }}>{"// each cycle: vine node saved + git commit (rollback to any grape)"}</div>
+          <div style={{ color: "#333", marginTop: 16 }}>{"// config-driven: { plugins: { git: true, tokenTracker: true } }"}</div>
+          <div style={{ color: "#333" }}>{"// everything is optional — core is just vine + kanban + events"}</div>
         </div>
 
         {/* Architecture details */}
