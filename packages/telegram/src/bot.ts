@@ -1,5 +1,5 @@
 import { Bot } from "grammy";
-import { Kanban, Vine, AgentOrchestrator, getDailyTitles } from "@grapevine/core";
+import { Kanban, Vine, AgentOrchestrator, SprintEngine, getDailyTitles } from "@grapevine/core";
 import { join } from "path";
 import { readFileSync, existsSync } from "fs";
 
@@ -24,31 +24,95 @@ const grapevineDir = join(projectDir, ".grapevine");
 const vine = new Vine(grapevineDir);
 const kanban = new Kanban(grapevineDir);
 const agents = new AgentOrchestrator(kanban, vine, config.model, projectDir);
+const engine = new SprintEngine(kanban, vine, agents, projectDir);
+
+// Track the Telegram chat ID so the bot can send updates proactively
+let activeChatId: number | null = null;
 
 const bot = new Bot(config.telegram.botToken);
 
+// Helper: send a message to the active chat if we have one
+async function notify(text: string) {
+  if (activeChatId) {
+    try {
+      await bot.api.sendMessage(activeChatId, text);
+    } catch {}
+  }
+}
+
+// ── Work runner: executes "now" cards immediately ──
+
+let working = false;
+
+async function executeNowCards() {
+  const board = kanban.getBoard();
+  if (board.now.length === 0 || working) return;
+
+  working = true;
+  await notify(`⚡ Agent 1 picking up ${board.now.length} card(s)...`);
+
+  for (const card of board.now) {
+    try {
+      const agentRole = card.layer === "skin" ? "skin" as const : "juice-fruit" as const;
+      const taskDescription = card.description
+        ? `${card.title}: ${card.description}`
+        : card.title;
+
+      await notify(`🔨 Working: ${card.title}`);
+      const result = await agents.delegateToAgent(agentRole, taskDescription);
+
+      kanban.moveCard(card.id, "shipped");
+
+      // Truncate result for Telegram (4096 char limit)
+      const summary = result.message.length > 1500
+        ? result.message.slice(0, 1500) + "\n\n... (truncated)"
+        : result.message;
+      await notify(`✅ Shipped: ${card.title}\n\n${summary}`);
+    } catch (err: any) {
+      await notify(`❌ Failed: ${card.title}\n${err.message}`);
+      vine.appendJuice(`Card "${card.title}" failed: ${err.message}`);
+    }
+  }
+
+  // Git commit the sprint's work
+  try {
+    const { execSync } = await import("child_process");
+    execSync("git add -A", { cwd: projectDir, encoding: "utf-8" });
+    const shipped = board.now.map((c) => c.title).join(", ");
+    const msg = `🍇 ${shipped}`;
+    execSync(`git commit -m ${JSON.stringify(msg)} --allow-empty`, { cwd: projectDir, encoding: "utf-8" });
+    await notify(`🍇 Committed to vine`);
+  } catch {}
+
+  working = false;
+}
+
 // /start command
 bot.command("start", async (ctx) => {
+  activeChatId = ctx.chat.id;
   const titles = getDailyTitles();
   await ctx.reply(
     `🍇 Grapevine connected!\n\n` +
     `Your PM: "${titles.pm}"\n` +
     `Agent 1: "${titles.juiceFruit}"\n` +
     `Agent 2: "${titles.skin}"\n\n` +
-    `Just send a message to talk to your PM.`
+    `Just send a message to talk to your PM.\n` +
+    `Cards moved to "now" will be worked on automatically.`
   );
 });
 
 // /status command
 bot.command("status", async (ctx) => {
+  activeChatId = ctx.chat.id;
   const board = kanban.getBoard();
   const titles = getDailyTitles();
   const latestNode = vine.getLatestNode();
   const sprint = latestNode ? latestNode.sprint + 1 : 1;
 
-  const nextList = board.next.map((c) => `  • ${c.title}`).join("\n") || "  (empty)";
-  const nowList = board.now.map((c) => `  • ${c.title}`).join("\n") || "  (empty)";
-  const shippedList = board.shipped.map((c) => `  • ${c.title}`).join("\n") || "  (empty)";
+  const layerDot = (l: string) => l === "juice" ? "🟣" : l === "fruit" ? "🟢" : "🔵";
+  const nextList = board.next.map((c) => `  ${layerDot(c.layer)} ${c.title}`).join("\n") || "  (empty)";
+  const nowList = board.now.map((c) => `  ${layerDot(c.layer)} ${c.title}`).join("\n") || "  (empty)";
+  const shippedList = board.shipped.map((c) => `  ${layerDot(c.layer)} ${c.title}`).join("\n") || "  (empty)";
 
   await ctx.reply(
     `🍇 Sprint #${sprint}\n` +
@@ -59,8 +123,9 @@ bot.command("status", async (ctx) => {
   );
 });
 
-// All other messages go to PM
+// All other messages go to PM, then auto-execute any "now" cards
 bot.on("message:text", async (ctx) => {
+  activeChatId = ctx.chat.id;
   const userMessage = ctx.message.text;
 
   // Optional: restrict to specific chat
@@ -80,6 +145,12 @@ bot.on("message:text", async (ctx) => {
     }
 
     await ctx.reply(reply);
+
+    // If cards were moved to "now", execute them immediately
+    const board = kanban.getBoard();
+    if (board.now.length > 0 && !working) {
+      executeNowCards();
+    }
   } catch (err: any) {
     await ctx.reply(`Error: ${err.message}`);
   }
@@ -89,6 +160,7 @@ bot.on("message:text", async (ctx) => {
 console.log("");
 console.log("  🍇 Grapevine Telegram bot started");
 console.log(`  PM: "${getDailyTitles().pm}"`);
+console.log(`  Project: ${projectDir}`);
 console.log("");
 
 bot.start();
