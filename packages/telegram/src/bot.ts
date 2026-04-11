@@ -23,7 +23,7 @@ if (!config.telegram?.botToken) {
 const grapevineDir = join(projectDir, ".grapevine");
 const vine = new Vine(grapevineDir);
 const kanban = new Kanban(grapevineDir);
-const agents = new AgentOrchestrator(kanban, vine, config.model);
+const agents = new AgentOrchestrator(kanban, vine, config.model, projectDir);
 
 const bot = new Bot(config.telegram.botToken);
 

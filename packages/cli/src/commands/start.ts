@@ -13,8 +13,8 @@ export async function startCommand(projectDir: string = process.cwd()): Promise<
   const grapevineDir = join(projectDir, ".grapevine");
   const vine = new Vine(grapevineDir);
   const kanban = new Kanban(grapevineDir);
-  const agents = new AgentOrchestrator(kanban, vine, config.model);
-  const engine = new SprintEngine(kanban, vine, agents);
+  const agents = new AgentOrchestrator(kanban, vine, config.model, projectDir);
+  const engine = new SprintEngine(kanban, vine, agents, projectDir);
 
   const titles = getDailyTitles();
 

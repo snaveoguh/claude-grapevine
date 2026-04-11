@@ -3,6 +3,113 @@ import { AgentIdentity, AgentMessage, AgentResponse, CardUpdate, KanbanBoard } f
 import { createAgentIdentities } from "./titles.js";
 import { Kanban } from "./kanban.js";
 import { Vine } from "./vine.js";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from "fs";
+import { join, dirname } from "path";
+import { execSync } from "child_process";
+
+// ── Tool definitions for worker agents ──
+
+const WORKER_TOOLS: Anthropic.Tool[] = [
+  {
+    name: "read_file",
+    description: "Read the contents of a file. Returns the full file content as text.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        path: { type: "string", description: "Relative or absolute file path to read" },
+      },
+      required: ["path"],
+    },
+  },
+  {
+    name: "write_file",
+    description: "Write content to a file. Creates parent directories if needed. Overwrites existing files.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        path: { type: "string", description: "Relative or absolute file path to write" },
+        content: { type: "string", description: "The full file content to write" },
+      },
+      required: ["path", "content"],
+    },
+  },
+  {
+    name: "list_files",
+    description: "List files and directories at a path. Returns names with / suffix for directories.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        path: { type: "string", description: "Directory path to list (default: project root)" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "run_command",
+    description: "Run a shell command and return stdout+stderr. Use for builds, tests, installs, git, etc. Commands run in the project root directory.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        command: { type: "string", description: "Shell command to execute" },
+      },
+      required: ["command"],
+    },
+  },
+];
+
+// ── Tool execution ──
+
+function executeTool(name: string, input: Record<string, string>, projectDir: string): string {
+  const resolvePath = (p: string) => {
+    if (!p) return projectDir;
+    return p.startsWith("/") ? p : join(projectDir, p);
+  };
+
+  try {
+    switch (name) {
+      case "read_file": {
+        const fullPath = resolvePath(input.path);
+        if (!existsSync(fullPath)) return `Error: File not found: ${input.path}`;
+        return readFileSync(fullPath, "utf-8");
+      }
+
+      case "write_file": {
+        const fullPath = resolvePath(input.path);
+        mkdirSync(dirname(fullPath), { recursive: true });
+        writeFileSync(fullPath, input.content);
+        return `File written: ${input.path}`;
+      }
+
+      case "list_files": {
+        const fullPath = resolvePath(input.path);
+        if (!existsSync(fullPath)) return `Error: Directory not found: ${input.path || "."}`;
+        const entries = readdirSync(fullPath).map((name) => {
+          const stat = statSync(join(fullPath, name));
+          return stat.isDirectory() ? `${name}/` : name;
+        });
+        return entries.join("\n") || "(empty directory)";
+      }
+
+      case "run_command": {
+        const result = execSync(input.command, {
+          cwd: projectDir,
+          encoding: "utf-8",
+          timeout: 120_000,
+          maxBuffer: 1024 * 1024,
+          env: { ...process.env },
+        });
+        return result || "(no output)";
+      }
+
+      default:
+        return `Error: Unknown tool: ${name}`;
+    }
+  } catch (err: any) {
+    return `Error: ${err.message}`;
+  }
+}
+
+// ── System prompts ──
 
 const SYSTEM_PM = (title: string, board: KanbanBoard, juice: string) => `You are the PM agent in Claude Grapevine — an eternal AI development pipeline.
 
@@ -31,23 +138,28 @@ IMPORTANT: Respond with a JSON block at the end of your message wrapped in <card
 
 If no card changes needed, just respond conversationally.`;
 
-const SYSTEM_WORKER = (identity: AgentIdentity, task: string, context: string) =>
-  `You are ${identity.title} (${identity.role} agent) in Claude Grapevine.
+const SYSTEM_WORKER = (identity: AgentIdentity, task: string, context: string, projectDir: string) =>
+  `You are ${identity.title} (${identity.role} agent) in Claude Grapevine — an autonomous AI development pipeline.
 
-Your job: execute the assigned task and report back with results.
+You have tools to read/write files and run shell commands. USE THEM to actually implement the work.
+The project root is: ${projectDir}
+
 ${identity.role === "juice-fruit"
-    ? "You handle state management, business logic, APIs, data models, and backend code."
-    : "You handle UI components, styles, layouts, animations, and frontend code."}
+    ? "You handle state management, business logic, APIs, data models, and backend code. You write actual code files, run builds, and verify your work compiles."
+    : "You handle UI components, styles, layouts, animations, and frontend code. You write actual component files, install packages, and verify the UI builds."}
 
 Task: ${task}
 
-Context:
+Context (from the vine — decisions and prior work):
 ${context}
 
-Respond with:
-1. What you did
-2. Any changes to log in ${identity.role === "juice-fruit" ? "juice + fruit" : "skin"}
-3. Whether the task is complete or needs more work`;
+IMPORTANT RULES:
+- Actually create/edit files using your tools. Do NOT just describe what you would do.
+- After writing code, run a build or type-check to verify it compiles.
+- Work iteratively: write code, check for errors, fix them.
+- When done, summarize what files you created/modified and what the changes do.`;
+
+// ── Main orchestrator class ──
 
 export class AgentOrchestrator {
   private client: Anthropic;
@@ -55,13 +167,15 @@ export class AgentOrchestrator {
   private identities: ReturnType<typeof createAgentIdentities>;
   private kanban: Kanban;
   private vine: Vine;
+  private projectDir: string;
   private subAgents: Map<string, AgentIdentity> = new Map();
 
-  constructor(kanban: Kanban, vine: Vine, model = "claude-sonnet-4-20250514") {
+  constructor(kanban: Kanban, vine: Vine, model = "claude-sonnet-4-20250514", projectDir = process.cwd()) {
     this.client = new Anthropic();
     this.model = model;
     this.kanban = kanban;
     this.vine = vine;
+    this.projectDir = projectDir;
     this.identities = createAgentIdentities();
   }
 
@@ -118,29 +232,75 @@ export class AgentOrchestrator {
       ? this.vine.readJuice() + "\n\n" + this.vine.readFruit()
       : this.vine.readSkin();
 
-    const response = await this.client.messages.create({
-      model: this.model,
-      max_tokens: 2048,
-      system: SYSTEM_WORKER(identity, task, context.slice(-3000)),
-      messages: [{ role: "user", content: `Execute this task: ${task}` }],
-    });
+    // Agentic loop with tool use
+    const messages: Anthropic.MessageParam[] = [
+      { role: "user", content: `Execute this task: ${task}` },
+    ];
 
-    const text = response.content
-      .filter((b): b is Anthropic.TextBlock => b.type === "text")
-      .map((b) => b.text)
-      .join("");
+    let finalText = "";
+    let iterations = 0;
+    const maxIterations = 25;
 
-    // Log work to appropriate layer
+    while (iterations < maxIterations) {
+      iterations++;
+
+      const response = await this.client.messages.create({
+        model: this.model,
+        max_tokens: 4096,
+        system: SYSTEM_WORKER(identity, task, context.slice(-4000), this.projectDir),
+        tools: WORKER_TOOLS,
+        messages,
+      });
+
+      // Collect any text blocks from this response
+      const textParts = response.content
+        .filter((b): b is Anthropic.TextBlock => b.type === "text")
+        .map((b) => b.text);
+
+      if (textParts.length > 0) {
+        finalText = textParts.join("");
+      }
+
+      // If no tool use, we're done
+      const toolUseBlocks = response.content.filter(
+        (b): b is Anthropic.ToolUseBlock => b.type === "tool_use"
+      );
+
+      if (toolUseBlocks.length === 0 || response.stop_reason === "end_turn") {
+        break;
+      }
+
+      // Execute all tool calls and build tool results
+      const toolResults: Anthropic.ToolResultBlockParam[] = toolUseBlocks.map((toolUse) => {
+        const result = executeTool(toolUse.name, toolUse.input as Record<string, string>, this.projectDir);
+        // Truncate very large outputs
+        const truncated = result.length > 8000
+          ? result.slice(0, 8000) + "\n... (truncated)"
+          : result;
+        return {
+          type: "tool_result" as const,
+          tool_use_id: toolUse.id,
+          content: truncated,
+        };
+      });
+
+      // Add assistant response and tool results to conversation
+      messages.push({ role: "assistant", content: response.content });
+      messages.push({ role: "user", content: toolResults });
+    }
+
+    // Log work to appropriate vine layer
+    const summary = finalText.slice(0, 1000) || `Completed task: ${task}`;
     if (agentRole === "juice-fruit") {
       this.vine.appendJuice(`[${identity.title}] ${task}`);
-      this.vine.appendFruit(`[${identity.title}] ${text.slice(0, 500)}`);
+      this.vine.appendFruit(`[${identity.title}] ${summary}`);
     } else {
-      this.vine.appendSkin(`[${identity.title}] ${text.slice(0, 500)}`);
+      this.vine.appendSkin(`[${identity.title}] ${summary}`);
     }
 
     return {
       agentId: identity.id,
-      message: text,
+      message: finalText,
     };
   }
 

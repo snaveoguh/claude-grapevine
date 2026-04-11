@@ -1,19 +1,22 @@
-import { VineNode, SprintResult, GrapevineEvent } from "./types.js";
+import { VineNode, SprintResult, GrapevineEvent, KanbanCard } from "./types.js";
 import { Kanban } from "./kanban.js";
 import { Vine } from "./vine.js";
 import { AgentOrchestrator } from "./agents.js";
+import { execSync } from "child_process";
 
 export class SprintEngine {
   private kanban: Kanban;
   private vine: Vine;
   private agents: AgentOrchestrator;
+  private projectDir: string;
   private interval: ReturnType<typeof setInterval> | null = null;
   private listeners: ((event: GrapevineEvent) => void)[] = [];
 
-  constructor(kanban: Kanban, vine: Vine, agents: AgentOrchestrator) {
+  constructor(kanban: Kanban, vine: Vine, agents: AgentOrchestrator, projectDir = process.cwd()) {
     this.kanban = kanban;
     this.vine = vine;
     this.agents = agents;
+    this.projectDir = projectDir;
   }
 
   onEvent(listener: (event: GrapevineEvent) => void): () => void {
@@ -34,17 +37,49 @@ export class SprintEngine {
     const board = this.kanban.getBoard();
     const identities = this.agents.getIdentities();
 
-    // Ask the three sprint questions via PM
+    // Step 1: Ask PM to review the board and move cards to "now"
     const sprintReview = await this.agents.chatWithPM(
-      `Sprint ${sprintNumber} review. Look at the current board and answer:
-      1. What's done? (move to shipped)
-      2. What can ship in 10 minutes? (keep in now)
-      3. What can't ship yet? (move to next with reason)
+      `Sprint ${sprintNumber} starting. Look at the current board and:
+      1. Move the highest-priority "next" cards to "now" (pick 1-3 cards that should be worked on this sprint)
+      2. If any "now" cards are done, move them to "shipped"
+      3. Report what's happening this sprint
 
+      Prioritize foundation cards (account structures, project init) before implementation cards.
       Update the board accordingly.`
     );
 
-    // Build the vine node
+    // Step 2: Execute work on all "now" cards
+    const updatedBoard = this.kanban.getBoard();
+    const nowCards = updatedBoard.now;
+
+    const fruitDiffs: string[] = [];
+    const skinDiffs: string[] = [];
+
+    for (const card of nowCards) {
+      try {
+        const agentRole = card.layer === "skin" ? "skin" as const : "juice-fruit" as const;
+        const taskDescription = card.description
+          ? `${card.title}: ${card.description}`
+          : card.title;
+
+        const result = await this.agents.delegateToAgent(agentRole, taskDescription);
+
+        // Track diffs
+        if (agentRole === "juice-fruit") {
+          fruitDiffs.push(`[${card.title}] ${result.message.slice(0, 300)}`);
+        } else {
+          skinDiffs.push(`[${card.title}] ${result.message.slice(0, 300)}`);
+        }
+
+        // Move completed card to shipped
+        this.kanban.moveCard(card.id, "shipped");
+      } catch (err: any) {
+        // Card stays in "now" if it fails — will be retried next sprint
+        this.vine.appendJuice(`[Sprint ${sprintNumber}] Card "${card.title}" failed: ${err.message}`);
+      }
+    }
+
+    // Step 3: Build the vine node snapshot
     const node: VineNode = {
       sprint: sprintNumber,
       timestamp: new Date().toISOString(),
@@ -52,20 +87,35 @@ export class SprintEngine {
       agents: this.agents.getAllAgents(),
       board: this.kanban.getBoard(),
       blocked: [],
-      juiceDiff: `Sprint ${sprintNumber} completed`,
-      fruitDiff: "",
-      skinDiff: "",
+      juiceDiff: `Sprint ${sprintNumber}: ${nowCards.length} card(s) worked`,
+      fruitDiff: fruitDiffs.join("\n\n") || "",
+      skinDiff: skinDiffs.join("\n\n") || "",
       summary: sprintReview.message,
     };
 
     // Save the node to the vine
     this.vine.saveNode(node);
-    this.vine.appendJuice(`\n---\n## Sprint ${sprintNumber} completed\n${sprintReview.message}\n`);
+    this.vine.appendJuice(
+      `\n---\n## Sprint ${sprintNumber} completed\n` +
+      `Cards worked: ${nowCards.length}\n` +
+      `Shipped: ${nowCards.map((c) => c.title).join(", ") || "none"}\n`
+    );
 
+    // Git commit — each sprint is a grape on the vine
+    try {
+      execSync("git add -A", { cwd: this.projectDir, encoding: "utf-8" });
+      const shipped = nowCards.map((c) => c.title).join(", ");
+      const msg = `🍇 Sprint ${sprintNumber}: ${shipped || "review only"}`;
+      execSync(`git commit -m "${msg}" --allow-empty`, { cwd: this.projectDir, encoding: "utf-8" });
+    } catch {
+      // Git not initialized or nothing to commit — that's fine
+    }
+
+    const finalBoard = this.kanban.getBoard();
     const result: SprintResult = {
       node,
-      shippedCount: node.board.shipped.length,
-      carriedOver: node.board.next.length + node.board.now.length,
+      shippedCount: finalBoard.shipped.length,
+      carriedOver: finalBoard.next.length + finalBoard.now.length,
       nextSprintNumber: sprintNumber + 1,
     };
 
