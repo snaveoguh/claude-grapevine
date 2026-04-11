@@ -1,113 +1,10 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { AgentIdentity, AgentMessage, AgentResponse, CardUpdate, KanbanBoard, TokenUsage } from "./types.js";
+import { AgentIdentity, AgentResponse, CardUpdate, KanbanBoard, LLMProvider, LLMResponse } from "./types.js";
 import { createAgentIdentities } from "./titles.js";
 import { Kanban } from "./kanban.js";
 import { Vine } from "./vine.js";
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from "fs";
-import { join, dirname } from "path";
-import { execSync } from "child_process";
-
-// ── Tool definitions for worker agents ──
-
-const WORKER_TOOLS: Anthropic.Tool[] = [
-  {
-    name: "read_file",
-    description: "Read the contents of a file. Returns the full file content as text.",
-    input_schema: {
-      type: "object" as const,
-      properties: {
-        path: { type: "string", description: "Relative or absolute file path to read" },
-      },
-      required: ["path"],
-    },
-  },
-  {
-    name: "write_file",
-    description: "Write content to a file. Creates parent directories if needed. Overwrites existing files.",
-    input_schema: {
-      type: "object" as const,
-      properties: {
-        path: { type: "string", description: "Relative or absolute file path to write" },
-        content: { type: "string", description: "The full file content to write" },
-      },
-      required: ["path", "content"],
-    },
-  },
-  {
-    name: "list_files",
-    description: "List files and directories at a path. Returns names with / suffix for directories.",
-    input_schema: {
-      type: "object" as const,
-      properties: {
-        path: { type: "string", description: "Directory path to list (default: project root)" },
-      },
-      required: [],
-    },
-  },
-  {
-    name: "run_command",
-    description: "Run a shell command and return stdout+stderr. Use for builds, tests, installs, git, etc. Commands run in the project root directory.",
-    input_schema: {
-      type: "object" as const,
-      properties: {
-        command: { type: "string", description: "Shell command to execute" },
-      },
-      required: ["command"],
-    },
-  },
-];
-
-// ── Tool execution ──
-
-function executeTool(name: string, input: Record<string, string>, projectDir: string): string {
-  const resolvePath = (p: string) => {
-    if (!p) return projectDir;
-    return p.startsWith("/") ? p : join(projectDir, p);
-  };
-
-  try {
-    switch (name) {
-      case "read_file": {
-        const fullPath = resolvePath(input.path);
-        if (!existsSync(fullPath)) return `Error: File not found: ${input.path}`;
-        return readFileSync(fullPath, "utf-8");
-      }
-
-      case "write_file": {
-        const fullPath = resolvePath(input.path);
-        mkdirSync(dirname(fullPath), { recursive: true });
-        writeFileSync(fullPath, input.content);
-        return `File written: ${input.path}`;
-      }
-
-      case "list_files": {
-        const fullPath = resolvePath(input.path);
-        if (!existsSync(fullPath)) return `Error: Directory not found: ${input.path || "."}`;
-        const entries = readdirSync(fullPath).map((name) => {
-          const stat = statSync(join(fullPath, name));
-          return stat.isDirectory() ? `${name}/` : name;
-        });
-        return entries.join("\n") || "(empty directory)";
-      }
-
-      case "run_command": {
-        const result = execSync(input.command, {
-          cwd: projectDir,
-          encoding: "utf-8",
-          timeout: 120_000,
-          maxBuffer: 1024 * 1024,
-          env: { ...process.env },
-        });
-        return result || "(no output)";
-      }
-
-      default:
-        return `Error: Unknown tool: ${name}`;
-    }
-  } catch (err: any) {
-    return `Error: ${err.message}`;
-  }
-}
+import { EventBus } from "./events.js";
+import { ToolRegistry, createDefaultToolRegistry } from "./plugins/agent-tools.js";
+import { AnthropicProvider } from "./plugins/anthropic.js";
 
 // ── System prompts ──
 
@@ -167,110 +64,58 @@ IMPORTANT RULES:
 
 // ── Main orchestrator class ──
 
-// Model pricing per million tokens (USD)
-const MODEL_PRICING: Record<string, { input: number; output: number }> = {
-  "claude-sonnet-4-20250514": { input: 3, output: 15 },
-  "claude-opus-4-20250514": { input: 15, output: 75 },
-  "claude-haiku-4-5-20251001": { input: 0.80, output: 4 },
-};
-
 export class AgentOrchestrator {
-  private client: Anthropic;
-  private model: string;
+  private llm: LLMProvider;
   private identities: ReturnType<typeof createAgentIdentities>;
   private kanban: Kanban;
   private vine: Vine;
+  private events: EventBus;
   private projectDir: string;
+  private toolRegistry: ToolRegistry;
   private subAgents: Map<string, AgentIdentity> = new Map();
 
-  // Token tracking
-  private totalInputTokens = 0;
-  private totalOutputTokens = 0;
-  private totalApiCalls = 0;
-  private sprintInputTokens = 0;
-  private sprintOutputTokens = 0;
-  private sprintApiCalls = 0;
-
-  constructor(kanban: Kanban, vine: Vine, model = "claude-sonnet-4-20250514", projectDir = process.cwd()) {
-    this.client = new Anthropic();
-    this.model = model;
-    this.kanban = kanban;
-    this.vine = vine;
-    this.projectDir = projectDir;
+  constructor(opts: {
+    kanban: Kanban;
+    vine: Vine;
+    events: EventBus;
+    projectDir?: string;
+    llm?: LLMProvider;
+    toolRegistry?: ToolRegistry;
+  }) {
+    this.kanban = opts.kanban;
+    this.vine = opts.vine;
+    this.events = opts.events;
+    this.projectDir = opts.projectDir || process.cwd();
+    this.llm = opts.llm || new AnthropicProvider("claude-sonnet-4-20250514", opts.events);
+    this.toolRegistry = opts.toolRegistry || createDefaultToolRegistry();
     this.identities = createAgentIdentities();
-  }
-
-  private trackUsage(response: Anthropic.Message) {
-    const input = response.usage?.input_tokens || 0;
-    const output = response.usage?.output_tokens || 0;
-    this.totalInputTokens += input;
-    this.totalOutputTokens += output;
-    this.totalApiCalls++;
-    this.sprintInputTokens += input;
-    this.sprintOutputTokens += output;
-    this.sprintApiCalls++;
-  }
-
-  private estimateCost(inputTokens: number, outputTokens: number): number {
-    const pricing = MODEL_PRICING[this.model] || MODEL_PRICING["claude-sonnet-4-20250514"];
-    return (inputTokens / 1_000_000) * pricing.input + (outputTokens / 1_000_000) * pricing.output;
-  }
-
-  getUsage(): TokenUsage {
-    return {
-      inputTokens: this.totalInputTokens,
-      outputTokens: this.totalOutputTokens,
-      totalTokens: this.totalInputTokens + this.totalOutputTokens,
-      apiCalls: this.totalApiCalls,
-      estimatedCostUsd: this.estimateCost(this.totalInputTokens, this.totalOutputTokens),
-    };
-  }
-
-  getSprintUsage(): TokenUsage {
-    return {
-      inputTokens: this.sprintInputTokens,
-      outputTokens: this.sprintOutputTokens,
-      totalTokens: this.sprintInputTokens + this.sprintOutputTokens,
-      apiCalls: this.sprintApiCalls,
-      estimatedCostUsd: this.estimateCost(this.sprintInputTokens, this.sprintOutputTokens),
-    };
-  }
-
-  resetSprintUsage() {
-    this.sprintInputTokens = 0;
-    this.sprintOutputTokens = 0;
-    this.sprintApiCalls = 0;
   }
 
   getIdentities() {
     return this.identities;
   }
 
+  getToolRegistry(): ToolRegistry {
+    return this.toolRegistry;
+  }
+
   async chatWithPM(userMessage: string): Promise<AgentResponse> {
     const board = this.kanban.getBoard();
     const juice = this.vine.readJuice();
 
-    const response = await this.client.messages.create({
-      model: this.model,
-      max_tokens: 2048,
+    const response = await this.llm.chat({
       system: SYSTEM_PM(this.identities.pm.title, board, juice),
       messages: [{ role: "user", content: userMessage }],
+      maxTokens: 2048,
     });
-    this.trackUsage(response);
-
-    const text = response.content
-      .filter((b): b is Anthropic.TextBlock => b.type === "text")
-      .map((b) => b.text)
-      .join("");
 
     // Parse card updates from response
-    const cardUpdates = this.parseCardUpdates(text);
-    const cleanMessage = text.replace(/<card_updates>[\s\S]*?<\/card_updates>/g, "").trim();
+    const cardUpdates = this.parseCardUpdates(response.text);
+    const cleanMessage = response.text.replace(/<card_updates>[\s\S]*?<\/card_updates>/g, "").trim();
 
     // Apply card updates to kanban
     if (cardUpdates.length > 0) {
       this.kanban.applyUpdates(cardUpdates);
-      // Log to juice
       const cardSummary = cardUpdates
         .map((u) => `${u.action}: ${u.card?.title || u.cardId}`)
         .join(", ");
@@ -296,65 +141,55 @@ export class AgentOrchestrator {
       ? this.vine.readJuice() + "\n\n" + this.vine.readFruit()
       : this.vine.readSkin();
 
+    await this.events.emit("agent:working", { agentId: identity.id, cardTitle: task });
+
     // Agentic loop with tool use
-    const messages: Anthropic.MessageParam[] = [
+    const messages: unknown[] = [
       { role: "user", content: `Execute this task: ${task}` },
     ];
 
     let finalText = "";
     let iterations = 0;
     const maxIterations = 25;
+    const tools = this.toolRegistry.toAnthropicTools();
 
     while (iterations < maxIterations) {
       iterations++;
 
-      const response = await this.client.messages.create({
-        model: this.model,
-        max_tokens: 4096,
+      const response = await this.llm.chat({
         system: SYSTEM_WORKER(identity, task, context.slice(-4000), this.projectDir),
-        tools: WORKER_TOOLS,
         messages,
+        tools,
+        maxTokens: 4096,
       });
-      this.trackUsage(response);
 
-      // Collect any text blocks from this response
-      const textParts = response.content
-        .filter((b): b is Anthropic.TextBlock => b.type === "text")
-        .map((b) => b.text);
-
-      if (textParts.length > 0) {
-        finalText = textParts.join("");
+      if (response.text) {
+        finalText = response.text;
       }
 
       // If no tool use, we're done
-      const toolUseBlocks = response.content.filter(
-        (b): b is Anthropic.ToolUseBlock => b.type === "tool_use"
-      );
-
-      if (toolUseBlocks.length === 0 || response.stop_reason === "end_turn") {
+      if (response.toolCalls.length === 0 || response.stopReason === "end_turn") {
         break;
       }
 
-      // Execute all tool calls and build tool results
-      const toolResults: Anthropic.ToolResultBlockParam[] = toolUseBlocks.map((toolUse) => {
-        const result = executeTool(toolUse.name, toolUse.input as Record<string, string>, this.projectDir);
-        // Truncate very large outputs
+      // Execute tool calls
+      const toolResults = response.toolCalls.map((call) => {
+        const result = this.toolRegistry.execute(call.name, call.input, this.projectDir);
         const truncated = result.length > 8000
           ? result.slice(0, 8000) + "\n... (truncated)"
           : result;
         return {
           type: "tool_result" as const,
-          tool_use_id: toolUse.id,
+          tool_use_id: call.id,
           content: truncated,
         };
       });
 
-      // Add assistant response and tool results to conversation
-      messages.push({ role: "assistant", content: response.content });
+      messages.push({ role: "assistant", content: response.rawContent });
       messages.push({ role: "user", content: toolResults });
     }
 
-    // Log work to appropriate vine layer
+    // Log work to vine
     const summary = finalText.slice(0, 1000) || `Completed task: ${task}`;
     if (agentRole === "juice-fruit") {
       this.vine.appendJuice(`[${identity.title}] ${task}`);
@@ -362,6 +197,8 @@ export class AgentOrchestrator {
     } else {
       this.vine.appendSkin(`[${identity.title}] ${summary}`);
     }
+
+    await this.events.emit("agent:done", { agentId: identity.id, cardTitle: task, message: finalText });
 
     return {
       agentId: identity.id,
@@ -371,7 +208,7 @@ export class AgentOrchestrator {
 
   // ── Matryoshka: spawn sub-agents ──
 
-  spawnSubAgent(parentId: string, role: string, task: string): AgentIdentity {
+  spawnSubAgent(parentId: string): AgentIdentity {
     const parent = parentId === "agent-1"
       ? this.identities.juiceFruit
       : this.identities.skin;

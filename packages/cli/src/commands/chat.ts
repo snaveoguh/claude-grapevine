@@ -1,4 +1,7 @@
-import { Vine, Kanban, AgentOrchestrator, getDailyTitles } from "@grapevine/core";
+import {
+  Vine, Kanban, AgentOrchestrator, EventBus, getDailyTitles,
+  AnthropicProvider, createDefaultToolRegistry,
+} from "@grapevine/core";
 import { join } from "path";
 import { existsSync, readFileSync } from "fs";
 import { createInterface } from "readline";
@@ -17,9 +20,14 @@ export async function chatCommand(
 ): Promise<void> {
   const config = loadConfig(projectDir);
   const grapevineDir = join(projectDir, ".grapevine");
+  const events = new EventBus();
   const vine = new Vine(grapevineDir);
   const kanban = new Kanban(grapevineDir);
-  const agents = new AgentOrchestrator(kanban, vine, config.model, projectDir);
+  const llm = new AnthropicProvider(config.model, events);
+  const agents = new AgentOrchestrator({
+    kanban, vine, events, projectDir, llm,
+    toolRegistry: createDefaultToolRegistry(),
+  });
 
   const titles = getDailyTitles();
   console.log("");
@@ -27,7 +35,6 @@ export async function chatCommand(
   console.log("");
 
   if (message) {
-    // Single message mode
     const response = await agents.chatWithPM(message);
     console.log(`  ${response.message}`);
     if (response.cardUpdates && response.cardUpdates.length > 0) {
@@ -52,10 +59,7 @@ export async function chatCommand(
 
   rl.on("line", async (line) => {
     const input = line.trim();
-    if (!input) {
-      rl.prompt();
-      return;
-    }
+    if (!input) { rl.prompt(); return; }
 
     try {
       console.log("");

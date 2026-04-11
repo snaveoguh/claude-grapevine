@@ -87,9 +87,62 @@ export interface GrapevineConfig {
     botToken: string;
     chatId: string;
   };
+  plugins?: {
+    git?: boolean;
+    tokenTracker?: boolean;
+    tools?: string[];
+    [key: string]: unknown;
+  };
   sprintInterval: number; // minutes, default 60
   shipWindow: number; // minutes, default 10
   model: string; // claude model id
+}
+
+// ── Plugins ──
+
+import type { EventBus } from "./events.js";
+import type { Vine } from "./vine.js";
+import type { Kanban } from "./kanban.js";
+
+export interface PluginContext {
+  vine: Vine;
+  kanban: Kanban;
+  events: EventBus;
+  config: GrapevineConfig;
+  projectDir: string;
+}
+
+export interface GrapevinePlugin {
+  name: string;
+  setup(ctx: PluginContext): void | Promise<void>;
+}
+
+// ── Tool System ──
+
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  handler: (input: Record<string, string>, projectDir: string) => string;
+}
+
+// ── LLM Provider ──
+
+export interface LLMResponse {
+  text: string;
+  toolCalls: { id: string; name: string; input: Record<string, string> }[];
+  stopReason: string;
+  usage: { inputTokens: number; outputTokens: number };
+  rawContent: unknown[];
+}
+
+export interface LLMProvider {
+  chat(opts: {
+    system: string;
+    messages: unknown[];
+    tools?: unknown[];
+    maxTokens?: number;
+  }): Promise<LLMResponse>;
 }
 
 // ── Token Usage ──
