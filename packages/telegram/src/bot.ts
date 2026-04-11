@@ -40,7 +40,7 @@ async function notify(text: string) {
   }
 }
 
-// ── Work runner: executes "now" cards immediately ──
+// ── Work runner: splits agents and executes all "now" cards concurrently ──
 
 let working = false;
 
@@ -49,30 +49,50 @@ async function executeNowCards() {
   if (board.now.length === 0 || working) return;
 
   working = true;
-  await notify(`⚡ Agent 1 picking up ${board.now.length} card(s)...`);
 
-  for (const card of board.now) {
+  // Split cards by agent role
+  const juiceFruitCards = board.now.filter((c) => c.layer !== "skin");
+  const skinCards = board.now.filter((c) => c.layer === "skin");
+
+  const agentCount = juiceFruitCards.length + skinCards.length;
+  await notify(
+    `⚡ Splitting into ${agentCount} agent(s)...\n` +
+    (juiceFruitCards.length > 0 ? `  🟢 Agent 1 → ${juiceFruitCards.length} sub-agent(s)\n` : "") +
+    (skinCards.length > 0 ? `  🔵 Agent 2 → ${skinCards.length} sub-agent(s)` : "")
+  );
+
+  // Execute a single card with a sub-agent
+  async function executeCard(card: typeof board.now[0], index: number) {
+    const agentRole = card.layer === "skin" ? "skin" as const : "juice-fruit" as const;
+    const agentNum = agentRole === "juice-fruit" ? 1 : 2;
+    const subLabel = `Agent ${agentNum}.${index + 1}`;
+    const taskDescription = card.description
+      ? `${card.title}: ${card.description}`
+      : card.title;
+
+    await notify(`🔨 ${subLabel} working: ${card.title}`);
+
     try {
-      const agentRole = card.layer === "skin" ? "skin" as const : "juice-fruit" as const;
-      const taskDescription = card.description
-        ? `${card.title}: ${card.description}`
-        : card.title;
-
-      await notify(`🔨 Working: ${card.title}`);
       const result = await agents.delegateToAgent(agentRole, taskDescription);
-
       kanban.moveCard(card.id, "shipped");
 
-      // Truncate result for Telegram (4096 char limit)
       const summary = result.message.length > 1500
         ? result.message.slice(0, 1500) + "\n\n... (truncated)"
         : result.message;
-      await notify(`✅ Shipped: ${card.title}\n\n${summary}`);
+      await notify(`✅ ${subLabel} shipped: ${card.title}\n\n${summary}`);
     } catch (err: any) {
-      await notify(`❌ Failed: ${card.title}\n${err.message}`);
+      await notify(`❌ ${subLabel} failed: ${card.title}\n${err.message}`);
       vine.appendJuice(`Card "${card.title}" failed: ${err.message}`);
     }
   }
+
+  // Run ALL cards concurrently — each gets its own sub-agent
+  const allWork = [
+    ...juiceFruitCards.map((card, i) => executeCard(card, i)),
+    ...skinCards.map((card, i) => executeCard(card, i)),
+  ];
+
+  await Promise.all(allWork);
 
   // Git commit the sprint's work
   try {
