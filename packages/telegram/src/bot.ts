@@ -82,6 +82,7 @@ function commitToVine(description: string) {
 
 function saveVineNode(summary: string, shippedCards: KanbanCard[]) {
   const identities = agents.getIdentities();
+  const sprintUsage = agents.getSprintUsage();
   const node: VineNode = {
     sprint: sprintNumber,
     timestamp: new Date().toISOString(),
@@ -92,9 +93,10 @@ function saveVineNode(summary: string, shippedCards: KanbanCard[]) {
     juiceDiff: `Sprint ${sprintNumber}: ${shippedCards.length} card(s) shipped`,
     fruitDiff: shippedCards.filter(c => c.layer !== "skin").map(c => c.title).join(", "),
     skinDiff: shippedCards.filter(c => c.layer === "skin").map(c => c.title).join(", "),
-    summary,
+    summary: summary + `\n\nTokens: ${sprintUsage.inputTokens.toLocaleString()} in / ${sprintUsage.outputTokens.toLocaleString()} out | ${sprintUsage.apiCalls} API calls | ~$${sprintUsage.estimatedCostUsd.toFixed(2)}`,
   };
   vine.saveNode(node);
+  agents.resetSprintUsage();
   sprintNumber++;
 }
 
@@ -161,7 +163,11 @@ async function runPipeline() {
 
       // Git commit
       commitToVine(`Sprint ${sprintNumber - 1}: ${shippedSummary}`);
-      await notify(`🍇 Sprint ${sprintNumber - 1} committed to vine (node saved)`);
+      const totalUsage = agents.getUsage();
+      await notify(
+        `🍇 Sprint ${sprintNumber - 1} committed to vine\n` +
+        `💰 Session: ${totalUsage.totalTokens.toLocaleString()} tokens | ${totalUsage.apiCalls} calls | ~$${totalUsage.estimatedCostUsd.toFixed(2)}`
+      );
 
       // Log to juice
       vine.appendJuice(
@@ -205,13 +211,15 @@ bot.command("status", async (ctx) => {
   const nowList = board.now.map((c) => `  ${layerDot(c.layer)} ${c.title}`).join("\n") || "  (empty)";
   const shippedList = board.shipped.map((c) => `  ${layerDot(c.layer)} ${c.title}`).join("\n") || "  (empty)";
 
+  const usage = agents.getUsage();
   await ctx.reply(
     `🍇 Sprint #${sprintNumber}\n` +
     `PM: "${titles.pm}"\n` +
     `Working: ${working ? "yes" : "idle"}\n\n` +
     `📋 NEXT:\n${nextList}\n\n` +
     `⚡ NOW:\n${nowList}\n\n` +
-    `✅ SHIPPED:\n${shippedList}`
+    `✅ SHIPPED:\n${shippedList}\n\n` +
+    `💰 ${usage.totalTokens.toLocaleString()} tokens | ${usage.apiCalls} calls | ~$${usage.estimatedCostUsd.toFixed(2)}`
   );
 });
 

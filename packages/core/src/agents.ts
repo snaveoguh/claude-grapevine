@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { AgentIdentity, AgentMessage, AgentResponse, CardUpdate, KanbanBoard } from "./types.js";
+import { AgentIdentity, AgentMessage, AgentResponse, CardUpdate, KanbanBoard, TokenUsage } from "./types.js";
 import { createAgentIdentities } from "./titles.js";
 import { Kanban } from "./kanban.js";
 import { Vine } from "./vine.js";
@@ -167,6 +167,13 @@ IMPORTANT RULES:
 
 // ── Main orchestrator class ──
 
+// Model pricing per million tokens (USD)
+const MODEL_PRICING: Record<string, { input: number; output: number }> = {
+  "claude-sonnet-4-20250514": { input: 3, output: 15 },
+  "claude-opus-4-20250514": { input: 15, output: 75 },
+  "claude-haiku-4-5-20251001": { input: 0.80, output: 4 },
+};
+
 export class AgentOrchestrator {
   private client: Anthropic;
   private model: string;
@@ -176,6 +183,14 @@ export class AgentOrchestrator {
   private projectDir: string;
   private subAgents: Map<string, AgentIdentity> = new Map();
 
+  // Token tracking
+  private totalInputTokens = 0;
+  private totalOutputTokens = 0;
+  private totalApiCalls = 0;
+  private sprintInputTokens = 0;
+  private sprintOutputTokens = 0;
+  private sprintApiCalls = 0;
+
   constructor(kanban: Kanban, vine: Vine, model = "claude-sonnet-4-20250514", projectDir = process.cwd()) {
     this.client = new Anthropic();
     this.model = model;
@@ -183,6 +198,48 @@ export class AgentOrchestrator {
     this.vine = vine;
     this.projectDir = projectDir;
     this.identities = createAgentIdentities();
+  }
+
+  private trackUsage(response: Anthropic.Message) {
+    const input = response.usage?.input_tokens || 0;
+    const output = response.usage?.output_tokens || 0;
+    this.totalInputTokens += input;
+    this.totalOutputTokens += output;
+    this.totalApiCalls++;
+    this.sprintInputTokens += input;
+    this.sprintOutputTokens += output;
+    this.sprintApiCalls++;
+  }
+
+  private estimateCost(inputTokens: number, outputTokens: number): number {
+    const pricing = MODEL_PRICING[this.model] || MODEL_PRICING["claude-sonnet-4-20250514"];
+    return (inputTokens / 1_000_000) * pricing.input + (outputTokens / 1_000_000) * pricing.output;
+  }
+
+  getUsage(): TokenUsage {
+    return {
+      inputTokens: this.totalInputTokens,
+      outputTokens: this.totalOutputTokens,
+      totalTokens: this.totalInputTokens + this.totalOutputTokens,
+      apiCalls: this.totalApiCalls,
+      estimatedCostUsd: this.estimateCost(this.totalInputTokens, this.totalOutputTokens),
+    };
+  }
+
+  getSprintUsage(): TokenUsage {
+    return {
+      inputTokens: this.sprintInputTokens,
+      outputTokens: this.sprintOutputTokens,
+      totalTokens: this.sprintInputTokens + this.sprintOutputTokens,
+      apiCalls: this.sprintApiCalls,
+      estimatedCostUsd: this.estimateCost(this.sprintInputTokens, this.sprintOutputTokens),
+    };
+  }
+
+  resetSprintUsage() {
+    this.sprintInputTokens = 0;
+    this.sprintOutputTokens = 0;
+    this.sprintApiCalls = 0;
   }
 
   getIdentities() {
@@ -199,6 +256,7 @@ export class AgentOrchestrator {
       system: SYSTEM_PM(this.identities.pm.title, board, juice),
       messages: [{ role: "user", content: userMessage }],
     });
+    this.trackUsage(response);
 
     const text = response.content
       .filter((b): b is Anthropic.TextBlock => b.type === "text")
@@ -257,6 +315,7 @@ export class AgentOrchestrator {
         tools: WORKER_TOOLS,
         messages,
       });
+      this.trackUsage(response);
 
       // Collect any text blocks from this response
       const textParts = response.content

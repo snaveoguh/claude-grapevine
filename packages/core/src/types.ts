@@ -92,6 +92,16 @@ export interface GrapevineConfig {
   model: string; // claude model id
 }
 
+// ── Token Usage ──
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  apiCalls: number;
+  estimatedCostUsd: number;
+}
+
 // ── Events (for real-time updates) ──
 
 export type GrapevineEvent =
