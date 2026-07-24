@@ -260,13 +260,14 @@ export default function GrapevineSite() {
           </div>
         </div>
         <h1 className="animate-in delay-1" style={{ fontSize: "clamp(40px, 8vw, 80px)", fontWeight: 700, lineHeight: 1.0, letterSpacing: "-0.03em", maxWidth: 800 }}>
-          Text one PM.<br />
-          <span style={{ background: "linear-gradient(90deg, #e84393, #22c55e)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Ship every hour.</span>
+          Text your PM.<br />
+          <span style={{ background: "linear-gradient(90deg, #e84393, #22c55e)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Progress never stops.</span>
         </h1>
         <p className="animate-in delay-2" style={{ fontSize: "clamp(16px, 2vw, 20px)", color: "#666", lineHeight: 1.6, maxWidth: 560, marginTop: 24 }}>
-          An eternal AI dev pipeline. Matryoshka agents scale themselves
-          up and down. You watch cards move on a live kanban board. Your
-          app ships in 10-minute increments, forever.
+          Your messenger is the interface. Describe what you want in
+          Telegram, iMessage, or Slack — autonomous agents make continuous
+          incremental progress on your codebase, sprint after sprint, while
+          you do other things.
         </p>
         <div className="animate-in delay-3" style={{ display: "flex", gap: 12, marginTop: 40 }}>
           <a href="#pricing" className="btn-primary">
@@ -541,7 +542,7 @@ export default function GrapevineSite() {
           <div><span style={{ color: "#e8439380" }}>$</span> npx claude-grapevine init</div>
           <div><span style={{ color: "#e8439380" }}>$</span> npx claude-grapevine chat &quot;build me a todo app&quot;</div>
           <div><span style={{ color: "#e8439380" }}>$</span> npx claude-grapevine start</div>
-          <div style={{ color: "#333", marginTop: 8 }}>{"// that's it. hourly sprints are running."}</div>
+          <div style={{ color: "#333", marginTop: 8 }}>{"// that's it. continuous sprints are running."}</div>
         </div>
       </section>
 
@@ -553,12 +554,11 @@ export default function GrapevineSite() {
             Open source. Always.
           </h2>
           <p style={{ fontSize: 16, color: "#666", marginTop: 16, maxWidth: 480, margin: "16px auto 0" }}>
-            Self-host for free. Or let us run it for you.
+            Self-host it. Bring your own API key. That&apos;s it.
           </p>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, maxWidth: 700, margin: "0 auto" }}>
-          {/* Free */}
+        <div style={{ maxWidth: 400, margin: "0 auto" }}>
           <div style={{ background: "#0a0a0a", border: "1px solid #1a1a1a", borderRadius: 16, padding: 32 }}>
             <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.15em", color: "#888", marginBottom: 8 }}>
               Self-Hosted
@@ -591,44 +591,17 @@ export default function GrapevineSite() {
               Clone on GitHub
             </a>
           </div>
-
-          {/* Hosted */}
-          <div style={{ background: "#0a0a0a", border: "1px solid #e8439330", borderRadius: 16, padding: 32, position: "relative" }}>
-            <div style={{ position: "absolute", top: -10, right: 20, background: "linear-gradient(90deg, #e84393, #22c55e)", color: "#000", fontSize: 10, fontWeight: 700, padding: "3px 10px", borderRadius: 99 }}>
-              COMING SOON
-            </div>
-            <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.15em", color: "#e8439380", marginBottom: 8 }}>
-              Hosted
-            </div>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
-              <span style={{ fontSize: 40, fontWeight: 700 }}>$5</span>
-              <span style={{ fontSize: 14, color: "#555" }}>/month</span>
-            </div>
-            <div style={{ fontSize: 13, color: "#555", marginBottom: 24 }}>bring your own API key</div>
-            <ul style={{ listStyle: "none", fontSize: 14, color: "#777", lineHeight: 2.2 }}>
-              <li>✓ Everything in Self-Hosted</li>
-              <li>✓ Cloud sprint engine (always on)</li>
-              <li>✓ Hosted kanban dashboard</li>
-              <li>✓ Managed Telegram bot</li>
-              <li>✓ Multi-device sync</li>
-              <li>✓ Priority support</li>
-            </ul>
-            <div className="btn-waitlist">
-              <span>Join Waitlist</span>
-            </div>
-          </div>
         </div>
 
         <p style={{ textAlign: "center", fontSize: 13, color: "#444", marginTop: 32 }}>
-          You bring your Anthropic API key. We never touch your credits.
-          <br />Your code stays on your machine. We just run the orchestration.
+          You bring your Anthropic API key. Your code stays on your machine.
         </p>
       </section>
 
       {/* Footer */}
       <footer style={{ padding: "48px 24px", borderTop: "1px solid #111", textAlign: "center" }}>
         <div style={{ fontSize: 13, color: "#444", marginBottom: 12 }}>
-          🍇 grapevine — an eternal AI dev pipeline
+          🍇 grapevine — your messenger is the dev interface
         </div>
         <div style={{ display: "flex", justifyContent: "center", gap: 24, fontSize: 12, color: "#333" }}>
           <a href="https://github.com/snaveoguh/claude-grapevine" target="_blank" rel="noopener">GitHub</a>
