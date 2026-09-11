@@ -1,0 +1,9 @@
+{
+  "name": "@grapevine/hypervine",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Hypervine — the cross-project intelligence layer that reads, indexes, and learns across all grapevines.",
+  "scripts": {
+    "build": "echo 'hypervine: spec only — see .grapevine/kanban.json (card f-pkg) for the build plan'"
+  }
+}

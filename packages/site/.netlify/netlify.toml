@@ -1,0 +1,33 @@
+headers = []
+redirects = []
+
+[functions]
+
+[functions."*"]
+
+[[plugins]]
+origin = "default"
+package = "@netlify/plugin-nextjs"
+
+[plugins.inputs]
+
+[build]
+publish = "/Users/hugo/claude-grapevine/packages/site/packages/site/.next"
+publishOrigin = "ui"
+commandOrigin = "ui"
+base = "/Users/hugo/claude-grapevine/packages/site"
+command = "npm --workspace @grapevine/site run build"
+
+[build.environment]
+
+[build.processing]
+
+[build.processing.css]
+
+[build.processing.html]
+
+[build.processing.images]
+
+[build.processing.js]
+
+[build.services]
